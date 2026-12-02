@@ -134,6 +134,7 @@ export async function POST(req: Request) {
       meeting_context,
       review_meeting_date,
       review_week,
+      updated_by,
     } = body;
 
     const deptId = parseInt(department_id, 10);
@@ -154,7 +155,8 @@ export async function POST(req: Request) {
     }
 
     const finalCategory = (category || "General").trim();
-    const finalOwnership = (ownership || owner || user.name || "").trim();
+    const finalOwnership = (ownership || owner || "").trim();
+    const authorName = (updated_by && String(updated_by).trim()) || finalOwnership || user.name;
     const finalTimeline = (timeline || target_date || "").trim();
     const finalPriority = (priority || "Medium").trim();
     const finalStatus = (status || "OPEN").trim();
@@ -178,7 +180,7 @@ export async function POST(req: Request) {
     const initialHistory = [
       {
         date: new Date().toISOString(),
-        user: user.name,
+        user: authorName,
         role: user.role,
         status: finalStatus,
         remarks: finalRemarks || "Action registered during weekly review",
@@ -228,7 +230,7 @@ export async function POST(req: Request) {
         supporting_department_ids: supporting_department_ids || "",
         next_followup_date: next_followup_date || "",
         meeting_context: meeting_context || `Weekly Management Review - ${finalReviewMeetingDate}`,
-        updated_by: user.name,
+        updated_by: authorName,
         priority: finalPriority,
         review_meeting_date: finalReviewMeetingDate,
         review_week: finalReviewWeek,
@@ -244,7 +246,7 @@ export async function POST(req: Request) {
 
     await sb
       .from("department_overview")
-      .update({ last_updated: new Date().toISOString(), updated_by: user.name })
+      .update({ last_updated: new Date().toISOString() })
       .eq("department_id", deptId);
 
     const { data: dRow } = await sb.from("departments").select("name").eq("id", deptId).maybeSingle();
@@ -252,12 +254,12 @@ export async function POST(req: Request) {
 
     await logAudit({
       userId: user.id,
-      userName: user.name,
+      userName: authorName,
       action: "CREATE_WORKSTREAM",
       departmentId: deptId,
       departmentName: deptName,
       recordId: newWs.id,
-      details: `${user.name} created workstream "${newWs.deliverable}" (${newWs.status}) in ${deptName}`,
+      details: `${authorName} created workstream "${newWs.deliverable}" (${newWs.status}) in ${deptName}`,
     });
 
     return NextResponse.json({ success: true, workstream: newWs });

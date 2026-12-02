@@ -116,7 +116,12 @@ export async function PUT(req: Request, { params }: Params) {
     let finalClosureRemarks = existing.closure_remarks;
     let finalClosedBy = existing.closed_by;
 
-    const authorName = (body.updated_by && String(body.updated_by).trim()) || user.name;
+    const authorName =
+      (body.updated_by && String(body.updated_by).trim()) ||
+      (finalOwnership && String(finalOwnership).trim()) ||
+      existing.ownership ||
+      existing.owner ||
+      user.name;
     const progressDateIso =
       body.progress_date && String(body.progress_date).trim()
         ? new Date(String(body.progress_date).trim()).toISOString()
@@ -235,20 +240,20 @@ export async function PUT(req: Request, { params }: Params) {
 
     await sb
       .from("department_overview")
-      .update({ last_updated: new Date().toISOString(), updated_by: user.name })
+      .update({ last_updated: new Date().toISOString() })
       .eq("department_id", existing.department_id);
 
     const { data: dRow } = await sb.from("departments").select("name").eq("id", existing.department_id).maybeSingle();
     const deptName = dRow?.name || "Department";
 
-    let detailMsg = `${user.name} (${user.role}) updated workstream "${updated.deliverable}" in ${deptName}`;
+    let detailMsg = `${authorName} updated workstream "${updated.deliverable}" in ${deptName}`;
     if (existing.status !== updated.status) {
-      detailMsg = `${user.name} updated workstream "${updated.deliverable}" status from "${existing.status}" to "${updated.status}".`;
+      detailMsg = `${authorName} updated workstream "${updated.deliverable}" status from "${existing.status}" to "${updated.status}".`;
     }
 
     await logAudit({
       userId: user.id,
-      userName: user.name,
+      userName: authorName,
       action: "UPDATE_WORKSTREAM",
       departmentId: existing.department_id,
       departmentName: deptName,

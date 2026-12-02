@@ -169,9 +169,8 @@ export function ActionFormModal({
   const [departmentId, setDepartmentId] = useState<number>(
     Number(action?.department_id) || Number(defaultDepartmentId) || (departments[0]?.id ?? 7)
   );
-  const [owner, setOwner] = useState<string>(
-    action?.ownership || action?.owner || action?.hiring_lead || ""
-  );
+  const initialOwner = action?.ownership || action?.owner || action?.hiring_lead || "";
+  const [owner, setOwner] = useState<string>(initialOwner);
   const [priority, setPriority] = useState<string>(
     PRIORITIES.includes(action?.priority) ? action.priority : "High"
   );
@@ -220,7 +219,8 @@ export function ActionFormModal({
     action?.decision_action || ""
   );
   const [vcDecisionDate, setVcDecisionDate] = useState<string>(todayIso);
-  const [author, setAuthor] = useState<string>(currentUserName || "Executive Secretariat");
+  const [author, setAuthor] = useState<string>(initialOwner);
+  const [authorManuallyEdited, setAuthorManuallyEdited] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [ownerDropdownOpen, setOwnerDropdownOpen] = useState<boolean>(false);
@@ -242,10 +242,11 @@ export function ActionFormModal({
       action?.review_frequency ||
         (String(action?.review_week || "").toLowerCase().includes("month") ? "Monthly" : "Weekly")
     );
+    const nextOwner = action?.ownership || action?.owner || action?.hiring_lead || "";
     setDepartmentId(
       Number(action?.department_id) || Number(defaultDepartmentId) || (departments[0]?.id ?? 7)
     );
-    setOwner(action?.ownership || action?.owner || action?.hiring_lead || "");
+    setOwner(nextOwner);
     setPriority(PRIORITIES.includes(action?.priority) ? action.priority : "High");
     setActionItem(action?.action_point || action?.deliverable || action?.position_title || "");
     setSupportFrom(supp.selected);
@@ -277,9 +278,17 @@ export function ActionFormModal({
     setReopenReason("");
     setVcDecisionNote(action?.decision_action || "");
     setVcDecisionDate(todayIso);
-    setAuthor(currentUserName || "Executive Secretariat");
+    setAuthor(nextOwner);
+    setAuthorManuallyEdited(false);
     setError(null);
-  }, [open, action, mode, defaultDepartmentId, currentUserName]);
+  }, [open, action, mode, defaultDepartmentId]);
+
+  // Keep the bottom name field synced with the Action Owner unless manually overridden
+  useEffect(() => {
+    if (!authorManuallyEdited) {
+      setAuthor(owner);
+    }
+  }, [owner, authorManuallyEdited]);
 
   if (!open) return null;
 
@@ -326,8 +335,9 @@ export function ActionFormModal({
       setError("Action Owner is required.");
       return;
     }
-    if (!author.trim()) {
-      setError("Please enter your name so the change can be recorded in the audit log.");
+    const finalAuthor = author.trim() || owner.trim();
+    if (!finalAuthor) {
+      setError("Please enter the action owner's name so the change can be recorded in the audit log.");
       return;
     }
     if (isClosing && !(closureRemarks.trim() || progressUpdate.trim() || actionTakenText.trim())) {
@@ -435,7 +445,7 @@ export function ActionFormModal({
         review_meeting_date: reviewMeetingDate || getCurrentReviewMeetingDate(),
         review_week: `${reviewFrequency} Review (${reviewMeetingDate || getCurrentReviewMeetingDate()})`,
         meeting_context: `${reviewFrequency} Management Review - ${reviewMeetingDate || getCurrentReviewMeetingDate()}`,
-        updated_by: author.trim(),
+        updated_by: finalAuthor,
         progress_date: progressDate,
       };
 
@@ -1082,16 +1092,20 @@ export function ActionFormModal({
           <div className="space-y-3 border-t border-slate-200 pt-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <span className="block text-xs font-medium text-slate-700">Your name *</span>
+                <span className="block text-xs font-medium text-slate-700">Action Owner *</span>
                 <input
                   value={author}
-                  onChange={(e) => setAuthor(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setAuthor(val);
+                    setAuthorManuallyEdited(val.trim().length > 0 && val !== owner);
+                  }}
                   required
-                  placeholder="Your name or role"
+                  placeholder="Action owner name"
                   className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
                 />
                 <span className="mt-1 block text-[11px] text-slate-500">
-                  Recorded in the audit history.
+                  Shows the action owner&apos;s name and is recorded in the audit history.
                 </span>
               </div>
             </div>

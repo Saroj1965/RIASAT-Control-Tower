@@ -1,44 +1,16 @@
 "use client";
 
-import React from "react";
-import { Calendar, Sparkles, X, Filter } from "lucide-react";
+import React, { useId } from "react";
+import { Calendar, ChevronDown, X } from "lucide-react";
 import type { MeetingDateGroup } from "@/lib/action-helpers";
 
 /**
- * Dynamic Review Meeting Date Tabs matching Image 3.
+ * Compact Review Meeting Date dropdown selector.
  *
- * Renders interactive tabs with counts for each meeting date:
- * - "All Meeting Dates (105 Total · 86 Pending)"
- * - "12 October 2026 Actions (14 Total · 9 Pending)"
- * - "19 October 2026 Actions (11 Total · 6 Pending)"
- * - ...
- * Along with "<Date> Pending Only (<count>)" pills on the right,
- * and a quick dropdown selector.
+ * Displays all meeting dates in a single dropdown with total and pending counts
+ * (e.g., "All Meeting Dates (130 Total · 111 Pending)", "30 November 2026 Actions (20 Total · 20 Pending)"),
+ * along with a single compact "Pending Only" toggle so the control stays on one clean row.
  */
-
-// Brand palette rotation matching Image 3: orange, pink, blue, slate
-const TAB_PALETTE = [
-  {
-    active: "bg-[#F37021] text-white border-[#F37021] shadow-xs",
-    idle: "bg-orange-50/80 text-orange-950 border-orange-200 hover:bg-orange-100",
-    pendingActive: "border-pink-500 text-pink-600 bg-pink-50 ring-1 ring-pink-500",
-  },
-  {
-    active: "bg-[#D81B60] text-white border-[#D81B60] shadow-xs",
-    idle: "bg-pink-50/80 text-pink-950 border-pink-200 hover:bg-pink-100",
-    pendingActive: "border-pink-500 text-pink-600 bg-pink-50 ring-1 ring-pink-500",
-  },
-  {
-    active: "bg-[#003B71] text-white border-[#003B71] shadow-xs",
-    idle: "bg-blue-50/80 text-[#003B71] border-blue-200 hover:bg-blue-100",
-    pendingActive: "border-blue-500 text-blue-700 bg-blue-50 ring-1 ring-blue-500",
-  },
-  {
-    active: "bg-slate-900 text-white border-slate-900 shadow-xs",
-    idle: "bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100",
-    pendingActive: "border-slate-800 text-slate-900 bg-slate-100 ring-1 ring-slate-800",
-  },
-];
 
 interface MeetingDateTabsProps {
   groups: MeetingDateGroup[];
@@ -49,7 +21,7 @@ interface MeetingDateTabsProps {
   /** Value representing "All Meeting Dates" (pages use "all" or "ALL") */
   allValue?: string;
   onSelectDate: (value: string) => void;
-  /** If provided, renders "<date> Pending Only" quick pills */
+  /** If provided, renders a compact "Pending Only" toggle button for the selected date */
   onSelectPendingOnly?: (date: string) => void;
   /** Whether the pending-only filter is currently active (used for pill highlight) */
   pendingOnlyActive?: boolean;
@@ -68,87 +40,95 @@ export default function MeetingDateTabs({
   onSelectDate,
   onSelectPendingOnly,
   pendingOnlyActive = false,
-  title = "REVIEW MEETING DATE TABS:",
+  title = "REVIEW MEETING DATE:",
   size = "md",
   labelStyle = "long",
 }: MeetingDateTabsProps) {
-  const pad = size === "sm" ? "px-3 py-1.5" : "px-3.5 py-2";
+  const selectId = useId();
+  const normalizedSelected = selectedDate || allValue;
+  const selectedGroup =
+    normalizedSelected !== allValue
+      ? groups.find((g) => g.date === normalizedSelected) || null
+      : null;
+
+  const cleanTitle = title.replace(/\s*TABS\s*:?/i, ":");
+  const orderedGroups = [...groups].reverse();
+  const selectPad = size === "sm" ? "py-1.5 pl-3 pr-8" : "py-2 pl-3.5 pr-9";
 
   return (
-    <div className="flex flex-col gap-3 w-full bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 w-full">
-        {/* Left: Review Meeting Date Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 mr-1 shrink-0">
-            <Calendar className="w-4 h-4 text-[#003B71]" />
-            {title}
-          </span>
+    <div className="flex flex-wrap items-center justify-between gap-2.5 w-full bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
+      {/* Left: Label + Meeting Date Dropdown */}
+      <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+        <label
+          htmlFor={selectId}
+          className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 shrink-0"
+        >
+          <Calendar className="w-4 h-4 text-[#003B71]" />
+          {cleanTitle}
+        </label>
 
-          {/* All Meeting Dates Tab */}
+        <div className="relative flex-1 sm:flex-initial min-w-[240px] sm:min-w-[340px] max-w-full">
+          <select
+            id={selectId}
+            value={normalizedSelected}
+            onChange={(e) => onSelectDate(e.target.value)}
+            className={`w-full appearance-none ${selectPad} rounded-lg border border-slate-300 bg-slate-50/70 hover:bg-white focus:bg-white text-xs font-bold text-slate-800 focus:border-[#003B71] focus:outline-none focus:ring-2 focus:ring-[#003B71]/15 cursor-pointer transition`}
+          >
+            <option value={allValue}>
+              All Meeting Dates ({totalCount} Total · {totalPending} Pending)
+            </option>
+            {orderedGroups.map((g) => (
+              <option key={g.date} value={g.date}>
+                {labelStyle === "medium" ? g.mediumLabel : g.label} Actions ({g.total} Total · {g.pending} Pending)
+                {g.isLatest && groups.length > 1 ? " · Latest" : ""}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2" />
+        </div>
+
+        {selectedGroup && (
           <button
             type="button"
             onClick={() => onSelectDate(allValue)}
-            className={`inline-flex items-center gap-2 ${pad} rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-              selectedDate === allValue || !selectedDate
-                ? "bg-[#003B71] text-white border-[#003B71] shadow-xs"
-                : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-600 transition cursor-pointer shrink-0"
+            title="Show actions from all meeting dates"
+          >
+            <X className="w-3 h-3" />
+            All Dates
+          </button>
+        )}
+      </div>
+
+      {/* Right: Compact Summary + Single Pending Only Toggle */}
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-mono text-[11px] font-bold whitespace-nowrap">
+          {selectedGroup
+            ? `${selectedGroup.total} Total · ${selectedGroup.pending} Pending`
+            : `${groups.length} Meetings · ${totalCount} Total · ${totalPending} Pending`}
+        </span>
+
+        {onSelectPendingOnly && groups.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              const targetDate = selectedGroup ? selectedGroup.date : allValue;
+              if (pendingOnlyActive && selectedGroup) {
+                onSelectDate(selectedGroup.date);
+              } else {
+                onSelectPendingOnly(targetDate);
+              }
+            }}
+            className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+              pendingOnlyActive
+                ? "border-pink-500 text-pink-600 bg-pink-50 ring-1 ring-pink-500 font-extrabold shadow-2xs"
+                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}
           >
-            <span>All Meeting Dates</span>
-            <span className="px-1.5 py-0.5 rounded bg-black/15 font-mono text-[10px] font-black whitespace-nowrap">
-              {totalCount} Total · {totalPending} Pending
-            </span>
+            {selectedGroup
+              ? `${selectedGroup.shortLabel} Pending Only (${selectedGroup.pending})`
+              : `Pending Only (${totalPending})`}
           </button>
-
-          {/* Individual Meeting Date Tabs */}
-          {groups.map((g, idx) => {
-            const palette = TAB_PALETTE[idx % TAB_PALETTE.length];
-            const isActive = selectedDate === g.date;
-            return (
-              <button
-                key={g.date}
-                type="button"
-                onClick={() => onSelectDate(g.date)}
-                className={`inline-flex items-center gap-2 ${pad} rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  isActive ? palette.active : palette.idle
-                }`}
-                title={`Actions raised in the ${g.label} review meeting`}
-              >
-                {g.isLatest && groups.length > 1 && (
-                  <Sparkles className="w-3 h-3 shrink-0" aria-label="Latest meeting" />
-                )}
-                <span className="whitespace-nowrap">
-                  {labelStyle === "medium" ? g.mediumLabel : g.label} Actions
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-black/15 font-mono text-[10px] font-black whitespace-nowrap">
-                  {g.total} Total · {g.pending} Pending
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right: "<Date> Pending Only" Quick Pill Buttons */}
-        {onSelectPendingOnly && groups.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start xl:self-center">
-            {groups.map((g) => {
-              const isActive = pendingOnlyActive && selectedDate === g.date;
-              return (
-                <button
-                  key={`pending-${g.date}`}
-                  type="button"
-                  onClick={() => onSelectPendingOnly(g.date)}
-                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                    isActive
-                      ? "border-pink-500 text-pink-600 bg-pink-50 ring-1 ring-pink-500 font-extrabold shadow-2xs"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  {g.shortLabel} Pending Only ({g.pending})
-                </button>
-              );
-            })}
-          </div>
         )}
       </div>
     </div>
